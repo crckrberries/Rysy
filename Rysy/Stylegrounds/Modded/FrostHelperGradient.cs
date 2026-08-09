@@ -27,11 +27,13 @@ internal sealed class FrostHelperGradient : Style, IPlaceable {
     // LinearGradientSprites are expensive to create, and GetSprites gets called each frame the styleground is visible.
     private LinearGradientSprite? _cachedSprite;
     private LinearGradientSprite? _cachedPreviewSprite;
+
+    private string BlendMode => this.Attr("blendMode", "alphablend");
     
     public static FieldList GetFields() => new(new {
         gradient = new LinearGradientField(DefaultGradient).WithSeparator(';'),
         direction = LinearGradient.Directions.Vertical,
-        blendMode = Fields.Dropdown("alphablend", ["alphablend", "additive", "subtract", "reversesubtract", "multiply"]),
+        blendMode = Fields.BlendModeDropdown("alphablend"),
         loopX = false,
         loopY = false,
     });
@@ -55,7 +57,7 @@ internal sealed class FrostHelperGradient : Style, IPlaceable {
 
     public override SpriteBatchState? GetSpriteBatchState() 
         => Gfx.GetCurrentBatchState() with {
-            BlendState = ParseBlendMode(this.Attr("blendMode", "alphablend")),
+            BlendState = ParseBlendMode(BlendMode),
         };
 
     public override void OnChanged(EntityDataChangeCtx ctx) {
@@ -64,41 +66,11 @@ internal sealed class FrostHelperGradient : Style, IPlaceable {
         _cachedPreviewSprite = null;
     }
 
-    private static BlendState ParseBlendMode(string mode) => mode switch {
-        "alphablend" => BlendState.AlphaBlend,
-        "additive" => BlendState.Additive,
-        "subtract" => GfxSubtract,
-        "reversesubtract" => EeveeHelperReverseSubtract,
-        "multiply" => EeveeHelperMultiply,
-        _ => BlendState.AlphaBlend
-    };
-    
-    private static readonly BlendState EeveeHelperReverseSubtract = new()
-    {
-        ColorSourceBlend = Blend.One,
-        ColorDestinationBlend = Blend.One,
-        ColorBlendFunction = BlendFunction.Subtract,
-        AlphaSourceBlend = Blend.One,
-        AlphaDestinationBlend = Blend.One,
-        AlphaBlendFunction = BlendFunction.Add
-    };
+    public override IReadOnlyList<string>? AssociatedMods
+        => Parallax.BlendModes.TryGetValue(BlendMode, out var known) ? known.searchable.Mods : base.AssociatedMods;
 
-    private static readonly BlendState EeveeHelperMultiply = new()
-    {
-        ColorBlendFunction = BlendFunction.Add,
-        ColorSourceBlend = Blend.DestinationColor,
-        ColorDestinationBlend = Blend.Zero
-    };
-
-    private static readonly BlendState GfxSubtract = new()
-    {
-        ColorSourceBlend = Blend.One,
-        ColorDestinationBlend = Blend.One,
-        ColorBlendFunction = BlendFunction.ReverseSubtract,
-        AlphaSourceBlend = Blend.One,
-        AlphaDestinationBlend = Blend.One,
-        AlphaBlendFunction = BlendFunction.Add
-    };
+    private static BlendState ParseBlendMode(string mode)
+        => Parallax.BlendModes.TryGetValue(mode, out var known) ? known.state : BlendState.AlphaBlend;
 }
 
 sealed record LinearGradientField : ListField, IFieldConvertible<LinearGradient> {
